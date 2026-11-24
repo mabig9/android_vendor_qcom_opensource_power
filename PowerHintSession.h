@@ -19,6 +19,7 @@ enum LOAD_TYPE { LOAD_UP, LOAD_DOWN, LOAD_RESET, LOAD_RESUME };
 std::shared_ptr<aidl::android::hardware::power::IPowerHintSession> setPowerHintSession(
         int32_t tgid, int32_t uid, const std::vector<int32_t>& threadIds, int64_t durationNanos);
 int64_t getSessionPreferredRate();
+void updatePerfHalFps();
 
 class PowerHintSessionImpl : public aidl::android::hardware::power::BnPowerHintSession {
   public:

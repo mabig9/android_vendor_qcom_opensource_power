@@ -242,12 +242,15 @@ PropVal perf_get_property(const char* prop, const char* def_val) {
     return retVal;
 }
 
+int send_perf_hint_quiet(int hint_id, const char* pkg_name, int duration, int type) {
+    if (qcopt_handle && perf_hint) return perf_hint(hint_id, pkg_name, duration, type);
+    return -1;
+}
+
 int send_perf_hint(int hint_id, const char* pkg_name, int duration, int type) {
-    int handle = -1;
-    if (qcopt_handle && perf_hint) {
-        handle = perf_hint(hint_id, pkg_name, duration, type);
-        if (handle < 0) ALOGE("Failed to send perf hint for hint_id: %X.", hint_id);
-    }
+    int handle = send_perf_hint_quiet(hint_id, pkg_name, duration, type);
+    if (qcopt_handle && perf_hint && handle < 0)
+        ALOGE("Failed to send perf hint for hint_id: %X.", hint_id);
     return handle;
 }
 

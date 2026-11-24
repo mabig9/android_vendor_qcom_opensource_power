@@ -181,6 +181,7 @@ ndk::ScopedAStatus Power::setBoost(Boost type, int32_t durationMs) {
                  << ", duration: " << durationMs;
     switch (type) {
         case Boost::INTERACTION:
+            updatePerfHalFps();
             power_hint(POWER_HINT_INTERACTION, &durationMs);
             break;
         default:

@@ -12,6 +12,8 @@
 #include <dlfcn.h>
 #include <algorithm>
 #include <cmath>
+#include <chrono>
+#include <mutex>
 #include "android/binder_auto_utils.h"
 #include "hint-data.h"
 #include "performance.h"
@@ -205,6 +207,51 @@ bool initTopAppInfo(std::string& topAppName) {
     }
     return send_perf_get_feedback(VENDOR_FEEDBACK_WORKLOAD_TYPE, topAppName.c_str()) ==
            GAME_WORKLOAD_TYPE;
+}
+
+// The perf HAL starts with fps 0 and only learns the refresh rate from
+// VENDOR_HINT_FPS_UPDATE (0x1094, type = fps). Without it every boost config
+// with an Fps attribute (VENDOR_HINT_SCROLL_BOOST and friends) is skipped and
+// the hint fails. On stock it comes from the vendor's system side (no vendor
+// blob sends it), so send it from here when the rate changes. Rates below
+// 60 Hz (display idle) are not sent: the perf HAL has no scroll boost config
+// for them and would drop to them after its hysteresis timer.
+#define VENDOR_HINT_FPS_UPDATE 0x00001094
+
+void updatePerfHalFps() {
+    static std::mutex lock;
+    static int lastFps = 0;
+    static int64_t lastCheckMs = 0;
+    std::lock_guard<std::mutex> guard(lock);
+
+    int64_t nowMs = std::chrono::duration_cast<std::chrono::milliseconds>(
+            std::chrono::steady_clock::now().time_since_epoch()).count();
+    // Resend even when unchanged: a restarted perf HAL forgets the rate.
+    if (nowMs - lastCheckMs < 1000) return;
+    lastCheckMs = nowMs;
+
+    ndk::SpAIBinder binder(AServiceManager_checkService(
+            "vendor.qti.hardware.display.config.IDisplayConfig/default"));
+    auto displayConfig = IDisplayConfig::fromBinder(binder);
+    if (displayConfig == nullptr) return;
+
+    int32_t config = -1;
+    if (!displayConfig->getActiveConfig(DisplayType::PRIMARY, &config).isOk() || config < 0)
+        return;
+    aidl::vendor::qti::hardware::display::config::Attributes attr;
+    if (!displayConfig->getDisplayAttributes(config, DisplayType::PRIMARY, &attr).isOk() ||
+        attr.vsyncPeriod <= 0)
+        return;
+
+    int fps = static_cast<int>(std::lround(1e9 / attr.vsyncPeriod));
+    if (fps < 60) return;
+
+    // The perf HAL returns -1 when the rate did not change; that is fine.
+    int ret = send_perf_hint_quiet(VENDOR_HINT_FPS_UPDATE, nullptr, 0, fps);
+    if (fps != lastFps) {
+        LOG(INFO) << "perf HAL fps " << lastFps << " -> " << fps << " (ret " << ret << ")";
+        lastFps = fps;
+    }
 }
 
 void initSupportedFps(std::vector<int32_t>& supportedFps) {

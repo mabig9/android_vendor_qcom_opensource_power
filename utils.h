@@ -56,6 +56,8 @@ int interaction_with_handle(int lock_handle, int duration, int num_args, int opt
 int perf_hint_enable(int hint_id, int duration);
 int perf_hint_enable_with_type(int hint_id, int duration, int type);
 int send_perf_hint(int hint_id, const char* pkg, int duration, int type);
+// Same, but does not log a failure (for hints where -1 is expected).
+int send_perf_hint_quiet(int hint_id, const char* pkg, int duration, int type);
 int send_perf_get_feedback(int hint_id, const char* pkg);
 int send_perf_get_feedback_extn(int hint_id, const char* pkg, int numArgs, int list[]);
 int send_perf_event(int event_id, const char* pkg, int numArgs, int list[]);
