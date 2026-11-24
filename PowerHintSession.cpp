@@ -212,10 +212,11 @@ bool initTopAppInfo(std::string& topAppName) {
 // The perf HAL starts with fps 0 and only learns the refresh rate from
 // VENDOR_HINT_FPS_UPDATE (0x1094, type = fps). Without it every boost config
 // with an Fps attribute (VENDOR_HINT_SCROLL_BOOST and friends) is skipped and
-// the hint fails. On stock it comes from the vendor's system side (no vendor
-// blob sends it), so send it from here when the rate changes. Rates below
-// 60 Hz (display idle) are not sent: the perf HAL has no scroll boost config
-// for them and would drop to them after its hysteresis timer.
+// the hint fails. Who sends it on stock is not known (the display composer and
+// libsdmextension blobs also use perf_hint); here the hint was seen rejected
+// after a perf HAL restart until this sent the rate. Rates below 60 Hz
+// (display idle) are not sent: the perf HAL has no scroll boost config for
+// them and would drop to them after its hysteresis timer.
 #define VENDOR_HINT_FPS_UPDATE 0x00001094
 
 void updatePerfHalFps() {
